@@ -1,11 +1,47 @@
 package com.example.a220996_wan_lab1.ui.theme
 
-import androidx.compose.ui.graphics.Color
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.lightColorScheme
+import androidx.compose.runtime.Composable
 
-val Purple80 = Color(0xFFD0BCFF)
-val PurpleGrey80 = Color(0xFFCCC2DC)
-val Pink80 = Color(0xFFEFB8C8)
+// ── Light Color Scheme
+private val NextStopLightColorScheme = lightColorScheme(
+    primary            = md_primary,
+    onPrimary          = md_onPrimary,
+    primaryContainer   = md_primaryContainer,
+    onPrimaryContainer = md_onPrimaryContainer,
 
-val Purple40 = Color(0xFF6650a4)
-val PurpleGrey40 = Color(0xFF625b71)
-val Pink40 = Color(0xFF7D5260)
+    secondary            = md_secondary,
+    onSecondary          = md_onSecondary,
+    secondaryContainer   = md_secondaryContainer,
+    onSecondaryContainer = md_onSecondaryContainer,
+
+    tertiary            = md_tertiary,
+    onTertiary          = md_onTertiary,
+    tertiaryContainer   = md_tertiaryContainer,
+    onTertiaryContainer = md_onTertiaryContainer,
+
+    error            = md_error,
+    onError          = md_onError,
+    errorContainer   = md_errorContainer,
+    onErrorContainer = md_onErrorContainer,
+
+    background   = md_background,
+    onBackground = md_onBackground,
+    surface      = md_surface,
+    onSurface    = md_onSurface,
+
+    surfaceVariant   = md_surfaceVariant,
+    onSurfaceVariant = md_onSurfaceVariant,
+    outline          = md_outline,
+    outlineVariant   = md_outlineVariant
+)
+
+//  NextStop Theme
+@Composable
+fun NextStopTheme(content: @Composable () -> Unit) {
+    MaterialTheme(
+        colorScheme = NextStopLightColorScheme,
+        content     = content
+    )
+}
