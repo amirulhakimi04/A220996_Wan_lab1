@@ -29,7 +29,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-// ── Light Mode Color Palette ───────────────────────────────────────────────
+// ── Light Mode Color Palette ────────────────────────────────────────────
 private val AppBackground  = Color(0xFFF8F9FA)
 private val AppAccent      = Color(0xFFE3F2FD)
 private val AppCard        = Color(0xFFFFFFFF)
