@@ -548,7 +548,7 @@ fun PromoSection() {
     }
 }
 
-// ── Bottom Nav Bar ──────────────────────────────────
+// ── Bottom Nav Bar ───────────────────────────────
 @Composable
 fun BottomNavBar(selectedTab: Int, onTabSelected: (Int) -> Unit) {
     val navItems = listOf(
