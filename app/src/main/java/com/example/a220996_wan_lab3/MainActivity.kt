@@ -67,6 +67,8 @@ object Routes {
     const val BOOKING_FORM  = "booking_form/{serviceType}"
     const val BOOKING_PREVIEW = "booking_preview"
     const val TRIP_DETAILS  = "trip_details"
+    const val PROFILE          = "profile"
+    const val BOOKING_HISTORY  = "booking_history"
 }
 
 // ── Activity ───────────────────────────────────────────────────────────────
@@ -120,6 +122,14 @@ fun NextStopApp() {
                 navController = navController,
                 viewModel     = bookingViewModel
             )
+        }
+
+        composable(Routes.PROFILE) {
+            ProfileScreen(navController = navController, viewModel = bookingViewModel)
+        }
+
+        composable(Routes.BOOKING_HISTORY) {
+            BookingHistoryScreen(navController = navController, viewModel = bookingViewModel)
         }
     }
 }
@@ -267,7 +277,7 @@ fun JourneySearchBar() {
     }
 }
 
-// ── Wallet Card ────────────────────────────────────────────────────────────
+// ── Wallet Card ─────────────────────────────────────────────────────
 @Composable
 fun WalletCard() {
     Card(
@@ -442,6 +452,7 @@ fun BottomNavBar(selectedTab: Int, onTabSelected: (Int) -> Unit, navController: 
         NavItem(R.drawable.ic_pay,      "Pay",      tint = false),
         NavItem(R.drawable.ic_profile,  "Profile",  tint = true)
     )
+
     Card(
         modifier  = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp),
         shape     = RoundedCornerShape(24.dp),
@@ -460,18 +471,34 @@ fun BottomNavBar(selectedTab: Int, onTabSelected: (Int) -> Unit, navController: 
                     modifier = Modifier
                         .clip(RoundedCornerShape(12.dp))
                         .background(if (isSelected) md_primaryContainer else Color.Transparent)
-                        .clickable { onTabSelected(index) }
+                        .clickable {
+                            onTabSelected(index)
+                            // 👇 Navigate based on tab index
+                            when (index) {
+                                0 -> navController.navigate(Routes.HOME)
+                                1 -> navController.navigate(Routes.BOOKING_HISTORY)
+                                3 -> navController.navigate(Routes.PROFILE)
+                            }
+                        }
                         .padding(horizontal = 12.dp, vertical = 6.dp)
                 ) {
                     Image(
                         painter = painterResource(id = item.iconRes),
                         contentDescription = item.label,
                         modifier = Modifier.size(24.dp),
-                        colorFilter = if (item.tint) ColorFilter.tint(if (isSelected) md_primary else md_onSurfaceVariant)
-                        else if (isSelected) null else ColorFilter.tint(md_onSurfaceVariant)
+                        colorFilter = if (item.tint)
+                            ColorFilter.tint(if (isSelected) md_primary else md_onSurfaceVariant)
+                        else
+                            if (isSelected) null else ColorFilter.tint(md_onSurfaceVariant)
                     )
                     Spacer(modifier = Modifier.height(3.dp))
-                    Text(text = item.label, color = if (isSelected) md_primary else md_onSurfaceVariant, fontSize = 10.sp, fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal, textAlign = TextAlign.Center)
+                    Text(
+                        text       = item.label,
+                        color      = if (isSelected) md_primary else md_onSurfaceVariant,
+                        fontSize   = 10.sp,
+                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                        textAlign  = TextAlign.Center
+                    )
                 }
             }
         }
@@ -690,7 +717,8 @@ fun BookingPreviewScreen(navController: NavController, viewModel: BookingViewMod
 
             // ── Confirm Button → Trip Details ──────────────────────────
             Button(
-                onClick  = { navController.navigate(Routes.TRIP_DETAILS) },
+                onClick  = {    viewModel.confirmBooking()
+                                navController.navigate(Routes.TRIP_DETAILS) },
                 modifier = Modifier.fillMaxWidth().height(52.dp),
                 shape    = RoundedCornerShape(12.dp),
                 colors   = ButtonDefaults.buttonColors(containerColor = md_primary, contentColor = Color.White)
@@ -803,6 +831,339 @@ fun TripDetailsScreen(navController: NavController, viewModel: BookingViewModel)
                 Text(text = "Back to Home", fontWeight = FontWeight.Bold, fontSize = 16.sp)
             }
         }
+    }
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// SCREEN 5 — PROFILE SCREEN
+// ═══════════════════════════════════════════════════════════════════════════
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ProfileScreen(navController: NavController, viewModel: BookingViewModel) {
+    val booking = viewModel.bookingData
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text("My Profile", fontWeight = FontWeight.SemiBold) },
+                navigationIcon = {
+                    IconButton(onClick = { navController.popBackStack() }) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back")
+                    }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor         = md_primary,
+                    titleContentColor      = Color.White,
+                    navigationIconContentColor = Color.White
+                )
+            )
+        }
+    ) { paddingValues ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(md_background)
+                .padding(paddingValues)
+                .verticalScroll(rememberScrollState())
+                .padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            // ── Avatar & Name ──────────────────────────────────────────
+            Card(
+                modifier  = Modifier.fillMaxWidth(),
+                shape     = RoundedCornerShape(20.dp),
+                elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(
+                            Brush.linearGradient(
+                                colors = listOf(md_primary, Color(0xFF0D47A1))
+                            )
+                        )
+                        .padding(24.dp)
+                ) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(80.dp)
+                                .clip(CircleShape)
+                                .background(Color.White),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text       = "AH",
+                                color      = md_primary,
+                                fontSize   = 28.sp,
+                                fontWeight = FontWeight.ExtraBold
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(12.dp))
+                        Text(
+                            text       = "Amirul Hakimi",
+                            color      = Color.White,
+                            fontSize   = 20.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text     = "A220996",
+                            color    = Color.White.copy(alpha = 0.75f),
+                            fontSize = 13.sp
+                        )
+                    }
+                }
+            }
+
+            // ── User Info Card ─────────────────────────────────────────
+            Card(
+                modifier  = Modifier.fillMaxWidth(),
+                shape     = RoundedCornerShape(16.dp),
+                elevation = CardDefaults.cardElevation(defaultElevation = 3.dp),
+                colors    = CardDefaults.cardColors(containerColor = md_surface)
+            ) {
+                Column(
+                    modifier = Modifier.padding(20.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    Text(
+                        text       = "Personal Info",
+                        color      = md_onBackground,
+                        fontSize   = 15.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    HorizontalDivider(color = md_outline)
+                    ProfileInfoRow(label = "Full Name",   value = "Amirul Hakimi")
+                    ProfileInfoRow(label = "Matric No",   value = "A220996")
+                    ProfileInfoRow(label = "Email",       value = "amirul@student.utm.my")
+                    ProfileInfoRow(label = "Phone",       value = "+60 12-345 6789")
+                }
+            }
+
+            // ── Trip Stats Card ────────────────────────────────────────
+            Card(
+                modifier  = Modifier.fillMaxWidth(),
+                shape     = RoundedCornerShape(16.dp),
+                elevation = CardDefaults.cardElevation(defaultElevation = 3.dp),
+                colors    = CardDefaults.cardColors(containerColor = md_surface)
+            ) {
+                Column(
+                    modifier = Modifier.padding(20.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    Text(
+                        text       = "Trip Statistics",
+                        color      = md_onBackground,
+                        fontSize   = 15.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    HorizontalDivider(color = md_outline)
+                    ProfileInfoRow(
+                        label = "Total Bookings",
+                        value = viewModel.bookingHistory.size.toString()
+                    )
+                    ProfileInfoRow(
+                        label = "Favourite Route",
+                        value = if (viewModel.bookingHistory.isEmpty()) "None yet"
+                        else viewModel.bookingHistory.last().destination
+                    )
+                }
+            }
+
+            // ── Logout Button ──────────────────────────────────────────
+            Button(
+                onClick  = { navController.navigate(Routes.HOME) },
+                modifier = Modifier.fillMaxWidth().height(52.dp),
+                shape    = RoundedCornerShape(12.dp),
+                colors   = ButtonDefaults.buttonColors(
+                    containerColor = md_primary,
+                    contentColor   = Color.White
+                )
+            ) {
+                Text(text = "Back to Home", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+            }
+        }
+    }
+}
+
+@Composable
+fun ProfileInfoRow(label: String, value: String) {
+    Row(
+        modifier              = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment     = Alignment.CenterVertically
+    ) {
+        Text(text = label, color = md_onSurfaceVariant, fontSize = 13.sp)
+        Text(text = value, color = md_onBackground,     fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+    }
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// SCREEN 6 — BOOKING HISTORY SCREEN
+// ═══════════════════════════════════════════════════════════════════════════
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun BookingHistoryScreen(navController: NavController, viewModel: BookingViewModel) {
+    val history = viewModel.bookingHistory
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text("Booking History", fontWeight = FontWeight.SemiBold) },
+                navigationIcon = {
+                    IconButton(onClick = { navController.popBackStack() }) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back")
+                    }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor         = md_primary,
+                    titleContentColor      = Color.White,
+                    navigationIconContentColor = Color.White
+                )
+            )
+        }
+    ) { paddingValues ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(md_background)
+                .padding(paddingValues)
+                .padding(20.dp)
+        ) {
+            if (history.isEmpty()) {
+                // ── Empty state ────────────────────────────────────────
+                Box(
+                    modifier         = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Text(text = "🎫", fontSize = 48.sp)
+                        Text(
+                            text       = "No bookings yet",
+                            color      = md_onBackground,
+                            fontSize   = 18.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Text(
+                            text      = "Your confirmed bookings will appear here",
+                            color     = md_onSurfaceVariant,
+                            fontSize  = 13.sp,
+                            textAlign = TextAlign.Center
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Button(
+                            onClick = { navController.navigate(Routes.HOME) },
+                            shape   = RoundedCornerShape(12.dp),
+                            colors  = ButtonDefaults.buttonColors(
+                                containerColor = md_primary,
+                                contentColor   = Color.White
+                            )
+                        ) {
+                            Text(text = "Book a Trip", fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+            } else {
+                // ── History list ───────────────────────────────────────
+                Text(
+                    text       = "${history.size} booking(s) found",
+                    color      = md_onSurfaceVariant,
+                    fontSize   = 12.sp
+                )
+                Spacer(modifier = Modifier.height(12.dp))
+
+                Column(
+                    modifier            = Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    history.forEachIndexed { index, booking ->
+                        Card(
+                            modifier  = Modifier.fillMaxWidth(),
+                            shape     = RoundedCornerShape(16.dp),
+                            elevation = CardDefaults.cardElevation(defaultElevation = 3.dp),
+                            colors    = CardDefaults.cardColors(containerColor = md_surface)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .background(
+                                        Brush.horizontalGradient(
+                                            colors = listOf(
+                                                md_primaryContainer,
+                                                md_surface
+                                            )
+                                        )
+                                    )
+                                    .padding(16.dp)
+                            ) {
+                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Row(
+                                        modifier              = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment     = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text       = booking.serviceType,
+                                            color      = md_primary,
+                                            fontSize   = 14.sp,
+                                            fontWeight = FontWeight.ExtraBold
+                                        )
+                                        // Status badge
+                                        Box(
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(8.dp))
+                                                .background(md_primary)
+                                                .padding(horizontal = 10.dp, vertical = 4.dp)
+                                        ) {
+                                            Text(
+                                                text     = "Confirmed",
+                                                color    = Color.White,
+                                                fontSize = 10.sp,
+                                                fontWeight = FontWeight.SemiBold
+                                            )
+                                        }
+                                    }
+
+                                    HorizontalDivider(color = md_outline)
+
+                                    HistoryRow(label = "Passenger", value = booking.passengerName)
+                                    HistoryRow(label = "From",      value = booking.origin)
+                                    HistoryRow(label = "To",        value = booking.destination)
+                                    HistoryRow(label = "Date",      value = booking.travelDate)
+                                    HistoryRow(label = "Class",     value = booking.seatClass)
+
+                                    HorizontalDivider(color = md_outline)
+
+                                    Text(
+                                        text     = "Booking ID: NS-${booking.passengerName.take(3).uppercase()}-${index + 1}",
+                                        color    = md_onSurfaceVariant,
+                                        fontSize = 11.sp
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun HistoryRow(label: String, value: String) {
+    Row(
+        modifier              = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Text(text = label,                color = md_onSurfaceVariant, fontSize = 12.sp)
+        Text(text = value.ifEmpty { "-" }, color = md_onBackground,    fontSize = 12.sp, fontWeight = FontWeight.Medium)
     }
 }
 
