@@ -1,28 +1,36 @@
 package com.example.a220996_wan_lab3
 
-import androidx.lifecycle.ViewModel
-import androidx.compose.runtime.mutableStateOf
+import android.app.Application
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 
-// ── Task 2: Data Class with at least 2 fields ─────────────────────────────
-data class BookingData(
-    val passengerName: String = "",
-    val destination:   String = "",
-    val origin:        String = "",
-    val travelDate:    String = "",
-    val serviceType:   String = "",
-    val seatClass:     String = ""
-)
+// ── Component 5: ViewModel (calls repository, exposes StateFlow) ───────────
+class BookingViewModel(application: Application) : AndroidViewModel(application) {
 
-// ── Task 2: ViewModel to hold BookingData instance ────────────────────────
-class BookingViewModel : ViewModel() {
+    private val repository: BookingRepository
 
+    // ── StateFlow exposes booking history to UI ────────────────────────────
+    val bookingHistory: StateFlow<List<BookingEntity>>
+
+    init {
+        val dao = BookingDatabase.getDatabase(application).bookingDao()
+        repository = BookingRepository(dao)
+        bookingHistory = repository.allBookings.stateIn(
+            scope         = viewModelScope,
+            started       = SharingStarted.WhileSubscribed(5000),
+            initialValue  = emptyList()
+        )
+    }
+
+    // ── Current booking form data (still uses mutableStateOf) ─────────────
     var bookingData by mutableStateOf(BookingData())
-        private set
-
-    // 👇 Add this — stores list of confirmed bookings
-    var bookingHistory by mutableStateOf(listOf<BookingData>())
         private set
 
     fun updatePassengerName(name: String) {
@@ -44,12 +52,29 @@ class BookingViewModel : ViewModel() {
         bookingData = bookingData.copy(seatClass = seatClass)
     }
 
-    // 👇 Add this — saves current booking to history
+    // ── Save confirmed booking to Room database ────────────────────────────
     fun confirmBooking() {
-        bookingHistory = bookingHistory + bookingData
+        viewModelScope.launch {
+            repository.insert(
+                BookingEntity(
+                    passengerName = bookingData.passengerName,
+                    origin        = bookingData.origin,
+                    destination   = bookingData.destination,
+                    travelDate    = bookingData.travelDate,
+                    serviceType   = bookingData.serviceType,
+                    seatClass     = bookingData.seatClass
+                )
+            )
+        }
     }
 
     fun clearBooking() {
         bookingData = BookingData()
+    }
+
+    fun deleteBooking(id: Int) {
+        viewModelScope.launch {
+            repository.delete(id)
+        }
     }
 }

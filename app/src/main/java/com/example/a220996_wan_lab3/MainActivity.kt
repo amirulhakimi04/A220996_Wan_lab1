@@ -49,6 +49,7 @@ import com.example.a220996_wan_lab3.ui.theme.md_outline
 import com.example.a220996_wan_lab3.ui.theme.md_primary
 import com.example.a220996_wan_lab3.ui.theme.md_primaryContainer
 import com.example.a220996_wan_lab3.ui.theme.md_surface
+import androidx.compose.runtime.collectAsState
 
 // ── Data Classes ───────────────────────────────────────────────────────────
 data class ServiceItem(
@@ -61,6 +62,15 @@ data class ServiceItem(
 )
 data class NavItem(val iconRes: Int, val label: String, val tint: Boolean = false)
 
+
+data class BookingData(
+    val passengerName: String = "",
+    val origin:        String = "",
+    val destination:   String = "",
+    val travelDate:    String = "",
+    val serviceType:   String = "",
+    val seatClass:     String = ""
+)
 // ── Screen Routes ──────────────────────────────────────────────────────────
 object Routes {
     const val HOME          = "home"
@@ -841,6 +851,7 @@ fun TripDetailsScreen(navController: NavController, viewModel: BookingViewModel)
 @Composable
 fun ProfileScreen(navController: NavController, viewModel: BookingViewModel) {
     val booking = viewModel.bookingData
+    val history by viewModel.bookingHistory.collectAsState()
 
     Scaffold(
         topBar = {
@@ -964,12 +975,12 @@ fun ProfileScreen(navController: NavController, viewModel: BookingViewModel) {
                     HorizontalDivider(color = md_outline)
                     ProfileInfoRow(
                         label = "Total Bookings",
-                        value = viewModel.bookingHistory.size.toString()
+                        value = history.size.toString()
                     )
                     ProfileInfoRow(
                         label = "Favourite Route",
-                        value = if (viewModel.bookingHistory.isEmpty()) "None yet"
-                        else viewModel.bookingHistory.last().destination
+                        value = if (history.isEmpty()) "None yet"
+                        else history.last().destination
                     )
                 }
             }
@@ -1008,7 +1019,7 @@ fun ProfileInfoRow(label: String, value: String) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BookingHistoryScreen(navController: NavController, viewModel: BookingViewModel) {
-    val history = viewModel.bookingHistory
+    val history by viewModel.bookingHistory.collectAsState()
 
     Scaffold(
         topBar = {
@@ -1146,6 +1157,19 @@ fun BookingHistoryScreen(navController: NavController, viewModel: BookingViewMod
                                         color    = md_onSurfaceVariant,
                                         fontSize = 11.sp
                                     )
+
+                                    Button(
+                                        onClick = { viewModel.deleteBooking(booking.id) },
+                                        modifier = Modifier.fillMaxWidth(),
+                                        shape  = RoundedCornerShape(8.dp),
+                                        colors = ButtonDefaults.buttonColors(
+                                            containerColor = Color(0xFFBA1A1A),
+                                            contentColor   = Color.White
+                                        ),
+                                        contentPadding = PaddingValues(vertical = 6.dp)
+                                    ) {
+                                        Text(text = "Delete Booking", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                    }
                                 }
                             }
                         }
