@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "993496008056",
+    "project_id": "nextstop-becba",
+    "storage_bucket": "nextstop-becba.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:993496008056:android:3ded7b9045d7192833348d",
+        "android_client_info": {
+          "package_name": "com.example.a220996_wan_lab3"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBqeAzZe0VUzyy48m1dZKM5S4zrd8IgK24"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

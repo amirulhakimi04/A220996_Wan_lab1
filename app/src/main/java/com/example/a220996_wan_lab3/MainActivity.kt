@@ -50,6 +50,8 @@ import com.example.a220996_wan_lab3.ui.theme.md_primary
 import com.example.a220996_wan_lab3.ui.theme.md_primaryContainer
 import com.example.a220996_wan_lab3.ui.theme.md_surface
 import androidx.compose.runtime.collectAsState
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 
 // ── Data Classes ───────────────────────────────────────────────────────────
 data class ServiceItem(
@@ -79,6 +81,8 @@ object Routes {
     const val TRIP_DETAILS  = "trip_details"
     const val PROFILE          = "profile"
     const val BOOKING_HISTORY  = "booking_history"
+    const val COMMUNITY_BOARD  = "community_board"
+    const val NEARBY_STATIONS  = "nearby_stations"
 }
 
 // ── Activity ───────────────────────────────────────────────────────────────
@@ -141,6 +145,14 @@ fun NextStopApp() {
         composable(Routes.BOOKING_HISTORY) {
             BookingHistoryScreen(navController = navController, viewModel = bookingViewModel)
         }
+
+        composable(Routes.COMMUNITY_BOARD) {
+            CommunityBoardScreen(navController = navController, viewModel = bookingViewModel)
+        }
+
+        composable(Routes.NEARBY_STATIONS) {
+            NearbyStationsScreen(navController = navController, viewModel = bookingViewModel)
+        }
     }
 }
 
@@ -171,6 +183,10 @@ fun HomeScreen(navController: NavController) {
                 ServicesSection(navController = navController)
                 Spacer(modifier = Modifier.height(24.dp))
                 PromoSection()
+                Spacer(modifier = Modifier.height(16.dp))
+                CommunityBoardButton(navController = navController)
+                Spacer(modifier = Modifier.height(12.dp))
+                NearbyStationsButton(navController = navController)
                 Spacer(modifier = Modifier.height(100.dp))
             }
         }
@@ -666,20 +682,30 @@ fun FormField(label: String, value: String, onValueChange: (String) -> Unit, pla
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BookingPreviewScreen(navController: NavController, viewModel: BookingViewModel) {
-    val booking = viewModel.bookingData
+    val booking      = viewModel.bookingData
+    val weather      by viewModel.weatherData.collectAsState()
+    val weatherLoading by viewModel.weatherLoading.collectAsState()
+    val weatherError by viewModel.weatherError.collectAsState()
+
+    // Fetch weather when screen opens
+    LaunchedEffect(booking.destination) {
+        if (booking.destination.isNotEmpty()) {
+            viewModel.fetchWeather(booking.destination)
+        }
+    }
 
     Scaffold(
         topBar = {
             TopAppBar(
-                title  = { Text(text = "Booking Preview", fontWeight = FontWeight.SemiBold) },
+                title = { Text(text = "Booking Preview", fontWeight = FontWeight.SemiBold) },
                 navigationIcon = {
                     IconButton(onClick = { navController.popBackStack() }) {
                         Icon(imageVector = Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor    = md_primary,
-                    titleContentColor = Color.White,
+                    containerColor             = md_primary,
+                    titleContentColor          = Color.White,
                     navigationIconContentColor = Color.White
                 )
             )
@@ -694,7 +720,7 @@ fun BookingPreviewScreen(navController: NavController, viewModel: BookingViewMod
                 .padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // ── Preview Card ───────────────────────────────────────────
+            // ── Booking Ticket Card ────────────────────────────────────
             Card(
                 modifier  = Modifier.fillMaxWidth(),
                 shape     = RoundedCornerShape(20.dp),
@@ -706,17 +732,17 @@ fun BookingPreviewScreen(navController: NavController, viewModel: BookingViewMod
                         .padding(24.dp)
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(text = "NEXTSTOP BOOKING", color = Color.White.copy(alpha = 0.75f), fontSize = 11.sp, letterSpacing = 2.sp, fontWeight = FontWeight.SemiBold)
+                        Text(text = "NEXTSTOP BOOKING",  color = Color.White.copy(alpha = 0.75f), fontSize = 11.sp, letterSpacing = 2.sp, fontWeight = FontWeight.SemiBold)
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(text = booking.serviceType, color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold)
                         Spacer(modifier = Modifier.height(12.dp))
                         HorizontalDivider(color = Color.White.copy(alpha = 0.3f))
                         Spacer(modifier = Modifier.height(12.dp))
-                        PreviewRow(label = "Passenger",   value = booking.passengerName)
-                        PreviewRow(label = "From",        value = booking.origin)
-                        PreviewRow(label = "To",          value = booking.destination)
-                        PreviewRow(label = "Date",        value = booking.travelDate)
-                        PreviewRow(label = "Class",       value = booking.seatClass)
+                        PreviewRow(label = "Passenger", value = booking.passengerName)
+                        PreviewRow(label = "From",      value = booking.origin)
+                        PreviewRow(label = "To",        value = booking.destination)
+                        PreviewRow(label = "Date",      value = booking.travelDate)
+                        PreviewRow(label = "Class",     value = booking.seatClass)
                         Spacer(modifier = Modifier.height(8.dp))
                         HorizontalDivider(color = Color.White.copy(alpha = 0.3f))
                         Spacer(modifier = Modifier.height(8.dp))
@@ -725,10 +751,84 @@ fun BookingPreviewScreen(navController: NavController, viewModel: BookingViewMod
                 }
             }
 
-            // ── Confirm Button → Trip Details ──────────────────────────
+            // ── Weather Card ───────────────────────────────────────────
+            Card(
+                modifier  = Modifier.fillMaxWidth(),
+                shape     = RoundedCornerShape(16.dp),
+                elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
+                colors    = CardDefaults.cardColors(containerColor = md_surface)
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Text(
+                        text       = "🌤 Weather at Destination",
+                        color      = md_onBackground,
+                        fontSize   = 14.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    when {
+                        // Loading state
+                        weatherLoading -> {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                CircularProgressIndicator(modifier = Modifier.size(20.dp), color = md_primary, strokeWidth = 2.dp)
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(text = "Fetching weather...", color = md_onSurfaceVariant, fontSize = 13.sp)
+                            }
+                        }
+
+                        // Error state
+                        weatherError != null -> {
+                            Text(text = "⚠️ $weatherError", color = Color(0xFFBA1A1A), fontSize = 13.sp)
+                        }
+
+                        // Success state
+                        weather != null -> {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column {
+                                    Text(
+                                        text       = "${weather!!.main.temp.toInt()}°C",
+                                        color      = md_primary,
+                                        fontSize   = 32.sp,
+                                        fontWeight = FontWeight.ExtraBold
+                                    )
+                                    Text(
+                                        text     = weather!!.weather.firstOrNull()?.description?.replaceFirstChar { it.uppercase() } ?: "",
+                                        color    = md_onSurfaceVariant,
+                                        fontSize = 13.sp
+                                    )
+                                    Text(
+                                        text     = "Feels like ${weather!!.main.feels_like.toInt()}°C",
+                                        color    = md_onSurfaceVariant,
+                                        fontSize = 12.sp
+                                    )
+                                }
+                                Column(horizontalAlignment = Alignment.End) {
+                                    Text(text = "💧 ${weather!!.main.humidity}%",    color = md_onSurfaceVariant, fontSize = 12.sp)
+                                    Text(text = "💨 ${weather!!.wind.speed} m/s",    color = md_onSurfaceVariant, fontSize = 12.sp)
+                                    Text(text = "📍 ${weather!!.name}",              color = md_primary,         fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                }
+                            }
+                        }
+
+                        // Default state
+                        else -> {
+                            Text(text = "Enter a destination to see weather info.", color = md_onSurfaceVariant, fontSize = 13.sp)
+                        }
+                    }
+                }
+            }
+
+            // ── Buttons ────────────────────────────────────────────────
             Button(
-                onClick  = {    viewModel.confirmBooking()
-                                navController.navigate(Routes.TRIP_DETAILS) },
+                onClick  = {
+                    viewModel.confirmBooking()
+                    navController.navigate(Routes.TRIP_DETAILS)
+                },
                 modifier = Modifier.fillMaxWidth().height(52.dp),
                 shape    = RoundedCornerShape(12.dp),
                 colors   = ButtonDefaults.buttonColors(containerColor = md_primary, contentColor = Color.White)
@@ -739,10 +839,9 @@ fun BookingPreviewScreen(navController: NavController, viewModel: BookingViewMod
             OutlinedButton(
                 onClick  = { navController.popBackStack() },
                 modifier = Modifier.fillMaxWidth().height(52.dp),
-                shape    = RoundedCornerShape(12.dp),
-                colors   = ButtonDefaults.outlinedButtonColors(contentColor = md_primary)
+                shape    = RoundedCornerShape(12.dp)
             ) {
-                Text(text = "Edit Details", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                Text(text = "Edit Details", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = md_primary)
             }
         }
     }
@@ -1196,6 +1295,492 @@ fun TripDetailRow(label: String, value: String) {
     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
         Text(text = label, color = md_onSurfaceVariant, fontSize = 13.sp)
         Text(text = value.ifEmpty { "-" }, color = md_onBackground, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+    }
+}
+
+@Composable
+fun CommunityBoardButton(navController: NavController) {
+    Card(
+        modifier  = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+        shape     = RoundedCornerShape(16.dp),
+        elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
+    ) {
+        Box(
+            modifier = Modifier.fillMaxWidth()
+                .background(Brush.horizontalGradient(colors = listOf(Color(0xFF1565C0), Color(0xFF0D47A1))))
+                .clickable { navController.navigate(Routes.COMMUNITY_BOARD) }
+                .padding(20.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column {
+                    Text(text = "Community Board", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    Text(text = "Report & view train disruptions", color = Color.White.copy(alpha = 0.75f), fontSize = 12.sp)
+                }
+                Text(text = "→", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+    }
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// SCREEN 7 — COMMUNITY BOARD (Firebase Firestore)
+// ═══════════════════════════════════════════════════════════════════════════
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun CommunityBoardScreen(navController: NavController, viewModel: BookingViewModel) {
+
+    // Load reports when screen opens
+    LaunchedEffect(Unit) {
+        viewModel.loadReports()
+    }
+
+    val reports by viewModel.reports.collectAsState()
+
+    // Form state
+    var title       by remember { mutableStateOf("") }
+    var location    by remember { mutableStateOf("") }
+    var description by remember { mutableStateOf("") }
+    var showForm    by remember { mutableStateOf(false) }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text("Community Board", fontWeight = FontWeight.SemiBold) },
+                navigationIcon = {
+                    IconButton(onClick = { navController.popBackStack() }) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back")
+                    }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor             = md_primary,
+                    titleContentColor          = Color.White,
+                    navigationIconContentColor = Color.White
+                )
+            )
+        }
+    ) { paddingValues ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(md_background)
+                .padding(paddingValues)
+                .verticalScroll(rememberScrollState())
+                .padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+
+            // ── Info Card ──────────────────────────────────────────────
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape    = RoundedCornerShape(12.dp),
+                colors   = CardDefaults.cardColors(containerColor = md_primaryContainer)
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Text(text = "🚨 Disruption Reports",       color = md_primary,         fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                    Text(text = "Help fellow commuters by reporting train delays or cancellations.", color = md_onSurfaceVariant, fontSize = 12.sp, lineHeight = 16.sp)
+                }
+            }
+
+            // ── Report Button ──────────────────────────────────────────
+            Button(
+                onClick  = { showForm = !showForm },
+                modifier = Modifier.fillMaxWidth(),
+                shape    = RoundedCornerShape(12.dp),
+                colors   = ButtonDefaults.buttonColors(containerColor = md_primary, contentColor = Color.White)
+            ) {
+                Text(
+                    text       = if (showForm) "Cancel Report" else "+ Report a Disruption",
+                    fontWeight = FontWeight.Bold,
+                    fontSize   = 14.sp
+                )
+            }
+
+            // ── Report Form (animated) ─────────────────────────────────
+            AnimatedVisibility(
+                visible = showForm,
+                enter   = fadeIn(tween(300)) + expandVertically(tween(300)),
+                exit    = fadeOut(tween(200)) + shrinkVertically(tween(200))
+            ) {
+                Card(
+                    modifier  = Modifier.fillMaxWidth(),
+                    shape     = RoundedCornerShape(16.dp),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
+                    colors    = CardDefaults.cardColors(containerColor = md_surface)
+                ) {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Text(text = "New Disruption Report", color = md_onBackground, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+
+                        // Title field
+                        TextField(
+                            value         = title,
+                            onValueChange = { title = it },
+                            placeholder   = { Text("e.g. ETS Delayed", color = md_onSurfaceVariant) },
+                            label         = { Text("Title") },
+                            singleLine    = true,
+                            colors        = TextFieldDefaults.colors(
+                                focusedContainerColor   = md_primaryContainer,
+                                unfocusedContainerColor = md_background,
+                                focusedTextColor        = md_onBackground,
+                                unfocusedTextColor      = md_onBackground,
+                                focusedIndicatorColor   = md_primary,
+                                unfocusedIndicatorColor = md_outline,
+                                cursorColor             = md_primary
+                            ),
+                            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
+                        )
+
+                        // Location field
+                        TextField(
+                            value         = location,
+                            onValueChange = { location = it },
+                            placeholder   = { Text("e.g. KL Sentral", color = md_onSurfaceVariant) },
+                            label         = { Text("Location") },
+                            singleLine    = true,
+                            colors        = TextFieldDefaults.colors(
+                                focusedContainerColor   = md_primaryContainer,
+                                unfocusedContainerColor = md_background,
+                                focusedTextColor        = md_onBackground,
+                                unfocusedTextColor      = md_onBackground,
+                                focusedIndicatorColor   = md_primary,
+                                unfocusedIndicatorColor = md_outline,
+                                cursorColor             = md_primary
+                            ),
+                            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
+                        )
+
+                        // Description field
+                        TextField(
+                            value         = description,
+                            onValueChange = { description = it },
+                            placeholder   = { Text("Describe the issue...", color = md_onSurfaceVariant) },
+                            label         = { Text("Description") },
+                            maxLines      = 3,
+                            colors        = TextFieldDefaults.colors(
+                                focusedContainerColor   = md_primaryContainer,
+                                unfocusedContainerColor = md_background,
+                                focusedTextColor        = md_onBackground,
+                                unfocusedTextColor      = md_onBackground,
+                                focusedIndicatorColor   = md_primary,
+                                unfocusedIndicatorColor = md_outline,
+                                cursorColor             = md_primary
+                            ),
+                            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
+                        )
+
+                        // Submit button
+                        Button(
+                            onClick = {
+                                if (title.isNotEmpty() && location.isNotEmpty()) {
+                                    viewModel.addReport(
+                                        DisruptionReport(
+                                            title       = title,
+                                            location    = location,
+                                            description = description,
+                                            reportedBy  = "A220996"
+                                        )
+                                    )
+                                    title       = ""
+                                    location    = ""
+                                    description = ""
+                                    showForm    = false
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            shape    = RoundedCornerShape(10.dp),
+                            colors   = ButtonDefaults.buttonColors(containerColor = md_primary, contentColor = Color.White),
+                            enabled  = title.isNotEmpty() && location.isNotEmpty()
+                        ) {
+                            Text(text = "Submit Report", fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+            }
+
+            // ── Reports List ───────────────────────────────────────────
+            Text(
+                text       = "Live Reports (${reports.size})",
+                color      = md_onBackground,
+                fontSize   = 15.sp,
+                fontWeight = FontWeight.SemiBold
+            )
+
+            if (reports.isEmpty()) {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape    = RoundedCornerShape(12.dp),
+                    colors   = CardDefaults.cardColors(containerColor = md_surface)
+                ) {
+                    Box(modifier = Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
+                        Text(text = "No reports yet. Be the first to report!", color = md_onSurfaceVariant, fontSize = 13.sp, textAlign = TextAlign.Center)
+                    }
+                }
+            } else {
+                reports.forEach { report ->
+                    Card(
+                        modifier  = Modifier.fillMaxWidth(),
+                        shape     = RoundedCornerShape(16.dp),
+                        elevation = CardDefaults.cardElevation(defaultElevation = 3.dp),
+                        colors    = CardDefaults.cardColors(containerColor = md_surface)
+                    ) {
+                        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                Text(text = report.title,    color = md_primary,      fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                                Box(
+                                    modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(md_primaryContainer).padding(horizontal = 8.dp, vertical = 4.dp)
+                                ) {
+                                    Text(text = "🚨 Live", color = md_primary, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                                }
+                            }
+                            Text(text = "📍 ${report.location}",      color = md_onSurfaceVariant, fontSize = 12.sp)
+                            Text(text = report.description,            color = md_onBackground,    fontSize = 13.sp, lineHeight = 18.sp)
+                            HorizontalDivider(color = md_outline)
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text(text = "Reported by: ${report.reportedBy}", color = md_onSurfaceVariant, fontSize = 11.sp)
+                                // Delete only own reports
+                                if (report.reportedBy == "A220996") {
+                                    Text(
+                                        text     = "Delete",
+                                        color    = Color(0xFFBA1A1A),
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        modifier = Modifier.clickable { viewModel.deleteReport(report.id) }
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun NearbyStationsButton(navController: NavController) {
+    Card(
+        modifier  = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+        shape     = RoundedCornerShape(16.dp),
+        elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
+    ) {
+        Box(
+            modifier = Modifier.fillMaxWidth()
+                .background(
+                    Brush.horizontalGradient(
+                        colors = listOf(Color(0xFF00695C), Color(0xFF004D40))
+                    )
+                )
+                .clickable { navController.navigate(Routes.NEARBY_STATIONS) }
+                .padding(20.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment     = Alignment.CenterVertically
+            ) {
+                Column {
+                    Text(text = "📍 Nearby Stations",          color = Color.White,                    fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    Text(text = "Find stations near your location", color = Color.White.copy(alpha = 0.75f), fontSize = 12.sp)
+                }
+                Text(text = "→", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+    }
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// SCREEN 8 — NEARBY STATIONS (GPS Sensor)
+// ═══════════════════════════════════════════════════════════════════════════
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun NearbyStationsScreen(navController: NavController, viewModel: BookingViewModel) {
+
+    val context         = androidx.compose.ui.platform.LocalContext.current
+    val userLocation    by viewModel.userLocation.collectAsState()
+    val locationLoading by viewModel.locationLoading.collectAsState()
+    val locationError   by viewModel.locationError.collectAsState()
+
+    // Permission launcher
+    val permissionLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+        contract = androidx.activity.result.contract.ActivityResultContracts.RequestPermission()
+    ) { isGranted ->
+        if (isGranted) {
+            viewModel.fetchLocation(context)
+        }
+    }
+
+    // Nearby stations data — fixed list based on Malaysia KTM/ETS stations
+    val nearbyStations = listOf(
+        Triple("KL Sentral",        "KTM Komuter / ETS",  "0.0 km"),
+        Triple("Bank Negara",       "KTM Komuter",        "2.1 km"),
+        Triple("Putra",             "KTM Komuter",        "3.4 km"),
+        Triple("Segambut",          "KTM Komuter",        "4.2 km"),
+        Triple("Kepong",            "KTM Komuter",        "5.8 km"),
+        Triple("Subang Jaya",       "KTM Komuter",        "7.1 km"),
+        Triple("Shah Alam",         "KTM Komuter",        "12.3 km"),
+        Triple("Kuala Lumpur",      "ETS / Intercity",    "1.5 km")
+    )
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text("Nearby Stations", fontWeight = FontWeight.SemiBold) },
+                navigationIcon = {
+                    IconButton(onClick = { navController.popBackStack() }) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back")
+                    }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor             = md_primary,
+                    titleContentColor          = Color.White,
+                    navigationIconContentColor = Color.White
+                )
+            )
+        }
+    ) { paddingValues ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(md_background)
+                .padding(paddingValues)
+                .verticalScroll(rememberScrollState())
+                .padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+
+            // ── Location Card ──────────────────────────────────────────
+            Card(
+                modifier  = Modifier.fillMaxWidth(),
+                shape     = RoundedCornerShape(16.dp),
+                elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
+                colors    = CardDefaults.cardColors(containerColor = md_surface)
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Text(
+                        text       = "📍 Your Current Location",
+                        color      = md_onBackground,
+                        fontSize   = 14.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+
+                    when {
+                        locationLoading -> {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                CircularProgressIndicator(
+                                    modifier    = Modifier.size(20.dp),
+                                    color       = md_primary,
+                                    strokeWidth = 2.dp
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(text = "Getting your location...", color = md_onSurfaceVariant, fontSize = 13.sp)
+                            }
+                        }
+
+                        locationError != null -> {
+                            Text(text = "⚠️ $locationError", color = Color(0xFFBA1A1A), fontSize = 13.sp)
+                            Button(
+                                onClick = {
+                                    permissionLauncher.launch(
+                                        android.Manifest.permission.ACCESS_FINE_LOCATION
+                                    )
+                                },
+                                shape  = RoundedCornerShape(8.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = md_primary, contentColor = Color.White)
+                            ) {
+                                Text(text = "Try Again", fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
+
+                        userLocation != null -> {
+                            Card(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape    = RoundedCornerShape(10.dp),
+                                colors   = CardDefaults.cardColors(containerColor = md_primaryContainer)
+                            ) {
+                                Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Text(text = "✅ Location Found!", color = md_primary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                                    Text(text = "Latitude:  ${String.format(java.util.Locale.getDefault(), "%.6f", userLocation!!.latitude)}")
+                                    Text(text = "Longitude: ${String.format(java.util.Locale.getDefault(), "%.6f", userLocation!!.longitude)}")
+                                    Text(text = "Showing stations near you 👇", color = md_primary, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                                }
+                            }
+                        }
+
+                        else -> {
+                            Button(
+                                onClick = {
+                                    permissionLauncher.launch(
+                                        android.Manifest.permission.ACCESS_FINE_LOCATION
+                                    )
+                                },
+                                modifier = Modifier.fillMaxWidth(),
+                                shape    = RoundedCornerShape(10.dp),
+                                colors   = ButtonDefaults.buttonColors(containerColor = md_primary, contentColor = Color.White)
+                            ) {
+                                Text(text = "📍 Get My Location", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                            }
+                        }
+                    }
+                }
+            }
+
+            // ── Nearby Stations List ───────────────────────────────────
+            if (userLocation != null) {
+                Text(
+                    text       = "Nearby Stations",
+                    color      = md_onBackground,
+                    fontSize   = 15.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+
+                nearbyStations.forEach { (name, type, distance) ->
+                    Card(
+                        modifier  = Modifier.fillMaxWidth(),
+                        shape     = RoundedCornerShape(12.dp),
+                        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+                        colors    = CardDefaults.cardColors(containerColor = md_surface)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(16.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment     = Alignment.CenterVertically
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(40.dp)
+                                        .clip(CircleShape)
+                                        .background(md_primaryContainer),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(text = "🚉", fontSize = 18.sp)
+                                }
+                                Spacer(modifier = Modifier.width(12.dp))
+                                Column {
+                                    Text(text = name, color = md_onBackground,    fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                                    Text(text = type, color = md_onSurfaceVariant, fontSize = 11.sp)
+                                }
+                            }
+                            Text(
+                                text       = distance,
+                                color      = md_primary,
+                                fontSize   = 12.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 
